@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ratingScale } from "../config/feedbackQuestions";
 
 // "Which presentations did you find most valuable?", question 6 of the form. The agenda's speaker sessions, see
@@ -11,6 +11,31 @@ export const REVIEWS_KEY = "speaker_reviews";
 // How many presentations an attendee can pick in all, whatever the day, is set per event, "speakerReviews.maxReviews"
 // in backend/events.json with its default in backend/src/events.js, and comes in the event config. The backend checks
 // the same limit on submit.
+
+const SMALL_WORDS = new Set(["a", "an", "and", "as", "at", "but", "by", "for", "in", "nor", "of", "on", "or", "the", "to", "via", "vs"]);
+
+const capitalise = (word) => word.split("-").map((p) => p.charAt(0).toUpperCase() + p.slice(1).toLowerCase()).join("-");
+
+/**
+ * Title case for a full agenda title shown while it has no short title, the same rule as titleCase in
+ * backend/src/views/speakerSessions.js. The short titles come from the backend in title case already.
+ */
+function titleCase(text) {
+  const shout = /[A-Z]/.test(text) && text === text.toUpperCase();
+  const words = String(text || "").split(" ").filter(Boolean);
+  return words
+    .map((w, i) => {
+      // A small word stays lower case, unless it starts the title, ends it or follows a colon.
+      const edge = i === 0 || i === words.length - 1 || words[i - 1].endsWith(":");
+      if (!edge && SMALL_WORDS.has(w.toLowerCase())) return w.toLowerCase();
+      if (shout) return w.length <= 2 || /\d/.test(w) ? w : capitalise(w);
+      return w === w.toLowerCase() ? capitalise(w) : w;
+    })
+    .join(" ");
+}
+
+// The floating counter hides once this share of question 6 has scrolled up past the top of the screen.
+const FLOAT_HIDE_AFTER = 0.7;
 
 const MODERATOR_RE = /\s*\|\s*moderator\s*$/i;
 
@@ -95,7 +120,7 @@ function SessionPick({ session, picked, locked, onToggle }) {
       <span className="dlgfb-session-pick-text">
         {session.start_time && <span className="dlgfb-session-pick-time">{session.start_time}</span>}
         {/* The short title from the backend, or the full one when there is none. */}
-        <span className="dlgfb-session-pick-title">{session.short_title || session.title}</span>
+        <span className="dlgfb-session-pick-title">{session.short_title || titleCase(session.title)}</span>
         {session.speakers.map((s, i) => (
           <span className="dlgfb-session-pick-speaker" key={i}>
             {speakerRow(s)}
@@ -115,6 +140,39 @@ export default function SpeakerReviews({ sessions, reviews, maxReviews, onChange
   const picked = sessions.filter((s) => hasReview(reviews?.[s.id])).length;
   const full = picked >= maxReviews;
 
+  // A floating "1 of 3 selected" while the question is on screen and its own counter has scrolled away. It is not shown
+  // before the attendee reaches the question, and goes once more than FLOAT_HIDE_AFTER of the question has scrolled up
+  // past the top of the screen.
+  const sectionRef = useRef(null);
+  const countRef = useRef(null);
+  const [floating, setFloating] = useState(false);
+  useEffect(() => {
+    let frame = 0;
+    const measure = () => {
+      frame = 0;
+      const section = sectionRef.current;
+      const count = countRef.current;
+      if (!section || !count) return;
+      const box = section.getBoundingClientRect();
+      const countBox = count.getBoundingClientRect();
+      const onScreen = box.top < window.innerHeight && box.bottom > 0;
+      const countShown = countBox.bottom > 0 && countBox.top < window.innerHeight;
+      const passed = box.height > 0 ? -box.top / box.height : 0;
+      setFloating(onScreen && !countShown && passed <= FLOAT_HIDE_AFTER);
+    };
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(measure);
+    };
+    measure();
+    window.addEventListener("scroll", schedule, { passive: true });
+    window.addEventListener("resize", schedule);
+    return () => {
+      window.removeEventListener("scroll", schedule);
+      window.removeEventListener("resize", schedule);
+      if (frame) cancelAnimationFrame(frame);
+    };
+  }, []);
+
   // Grouped by the agenda's days, in the agenda's order.
   const days = [];
   for (const s of sessions) {
@@ -124,14 +182,14 @@ export default function SpeakerReviews({ sessions, reviews, maxReviews, onChange
   }
 
   return (
-    <section className="dlgfb-form-q dlgfb-sessions" id={`q-${REVIEWS_KEY}`}>
+    <section className="dlgfb-form-q dlgfb-sessions" id={`q-${REVIEWS_KEY}`} ref={sectionRef}>
       <div className="dlgfb-form-q-head" id={`${REVIEWS_KEY}-label`}>
         <span className="dlgfb-form-q-text">Which presentations did you find most valuable?</span>
       </div>
       <div className="dlgfb-form-q-body">
         <div className="dlgfb-sessions-hint-row">
           <p className="dlgfb-form-q-hint">Select up to {maxReviews === 3 ? "three" : maxReviews}.</p>
-          <span className="dlgfb-sessions-count" role="status">
+          <span className="dlgfb-sessions-count" role="status" ref={countRef}>
             {picked} of {maxReviews} selected
           </span>
         </div>
@@ -185,6 +243,11 @@ export default function SpeakerReviews({ sessions, reviews, maxReviews, onChange
           );
         })}
       </div>
+      {floating && (
+        <div className="dlgfb-sessions-float" aria-hidden="true">
+          {picked} of {maxReviews} selected
+        </div>
+      )}
     </section>
   );
 }

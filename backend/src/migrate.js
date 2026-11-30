@@ -7,6 +7,7 @@ const { loadDetailsRow, moveLinksIntoMenu, movePublicMedia } = require("./eventD
 const { loadSettings } = require("./models");
 const { makePassword } = require("./passwords");
 const roles = require("./roles");
+const { ensureSubmissionStart } = require("./submissionStart");
 
 const SCHEMA = path.join(__dirname, "..", "db", "schema.sql");
 
@@ -103,6 +104,8 @@ async function migrate(event, { log = () => {} } = {}) {
        WHERE s.userAliesName = '' OR s.userComapnyAliesName = ''`
     );
     if (filled.affectedRows) log(`${event.code}: filled the alias on ${filled.affectedRows} older submissions.`);
+    const raised = await ensureSubmissionStart();
+    if (raised) log(`${event.code}: the next feedback submission number is ${raised}.`);
     log(`${event.code}: tables in ${event.database} are up to date.`);
 
     await loadSettings();

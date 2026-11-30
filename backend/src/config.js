@@ -104,6 +104,9 @@ module.exports = {
   // A comma separated list is accepted so a new value can be added before the old one is removed.
   exportAccessTokens: envList("EXPORT_ACCESS_TOKEN"),
   // The CRM webhook that receives the feedback responses when the lucky draw starts, and the key it expects.
+  // The first feedback submission number of every event, so entry numbers do not reveal how few there are. A whole
+  // number from 1 up, 51 when FEEDBACK_START_NUMBER is not set. See submissionStart.js.
+  feedbackStartNumber: Number.parseInt(process.env.FEEDBACK_START_NUMBER || "51", 10),
   sendFeedbackSubmissionToCrm: (process.env.SEND_FEEDBACK_SUBMISSION_TO_CRM || "false").toLowerCase() === "true",
   crmWebhookUrl: process.env.CRM_WEBHOOK_URL || "",
   crmApiKey: process.env.CRM_API_KEY || "",
