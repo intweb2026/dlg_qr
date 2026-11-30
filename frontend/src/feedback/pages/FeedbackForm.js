@@ -245,7 +245,7 @@ function SubmittedCard({ title, subtitle, entryId, holder, homePath }) {
       {hasEntry && (
         <div className="dlgfb-form-raffle">
           <p className="dlgfb-form-raffle-kicker">Your raffle ticket</p>
-          <p className="dlgfb-form-raffle-number">{entryId}</p>
+          <p className="dlgfb-form-raffle-number">{padId(entryId, 3)}</p>
           {holder?.name && <p className="dlgfb-form-raffle-name">{holder.name}</p>}
           {holder?.company && <p className="dlgfb-form-raffle-company">{holder.company}</p>}
         </div>

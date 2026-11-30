@@ -185,6 +185,20 @@ describe("feedback flow", () => {
     assert.deepEqual({ ...row }, { full_name: "Abc Real", company_name: "Acme", userAliesName: "Xyz Rep", userComapnyAliesName: "Acme Group" });
   });
 
+  test("feedback submission numbers start at FEEDBACK_START_NUMBER, 51 by default, and are never lowered", async () => {
+    const { ensureSubmissionStart, startNumber } = require("../src/submissionStart");
+    assert.equal(startNumber(), 51);
+    // An emptied table set back to 1, as a database made by hand would be.
+    await query("ALTER TABLE feedback_submissions AUTO_INCREMENT = 1");
+    assert.equal(await db.withDatabase(EVENT_A.database, ensureSubmissionStart), 51);
+    const attendee = await createAttendee("First Person", "first@example.com", "Shell");
+    assert.equal(await createSubmission(attendee), 51);
+    // Already past the start, nothing changes and the numbers carry on.
+    assert.equal(await db.withDatabase(EVENT_A.database, ensureSubmissionStart), null);
+    const second = await createAttendee("Second Person", "second@example.com", "BP");
+    assert.equal(await createSubmission(second), 52);
+  });
+
   test("migrate fills the alias on older submissions", async () => {
     const id = await createSubmission(a1);
     await migrate(EVENT_A);

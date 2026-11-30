@@ -114,6 +114,9 @@ module.exports = {
   // show how few entries there are. Applied while an event has no submissions, see applyStartNumber in migrate.js.
   feedbackStartNumber: Number.parseInt(process.env.FEEDBACK_START_NUMBER || "1", 10),
   // The CRM webhook that receives the feedback responses when the lucky draw starts, and the key it expects.
+  // The first feedback submission number of every event, so entry numbers do not reveal how few there are. A whole
+  // number from 1 up, 51 when FEEDBACK_START_NUMBER is not set. See submissionStart.js.
+  feedbackStartNumber: Number.parseInt(process.env.FEEDBACK_START_NUMBER || "51", 10),
   sendFeedbackSubmissionToCrm: (process.env.SEND_FEEDBACK_SUBMISSION_TO_CRM || "false").toLowerCase() === "true",
   crmWebhookUrl: process.env.CRM_WEBHOOK_URL || "",
   crmApiKey: process.env.CRM_API_KEY || "",

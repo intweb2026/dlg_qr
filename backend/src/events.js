@@ -20,15 +20,13 @@ const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
 //
 //   maxReviews     the most sessions one attendee can review in total, across every day of the agenda. The form stops
 //                  the attendee at this number, and the server refuses a submission with more (views/public.js).
-//   titleMaxWords  the most words in the short title Gemini writes for each session, shown on the review list
-//                  (views/speakerSessions.js). Longer agenda titles are shortened to fit.
 //
 // SPEAKER_REVIEW_DEFAULTS is the value used when an event does not set the key, the single place these defaults live.
-const SPEAKER_REVIEW_DEFAULTS = { maxReviews: 3, titleMaxWords: 7 };
+const SPEAKER_REVIEW_DEFAULTS = { maxReviews: 3 };
 // SPEAKER_REVIEW_RANGES is [lowest, highest] allowed for each key, a whole number. It is only a check when events.json
 // is read at start up. A value outside it, a decimal, or a key that is not listed here (a typo such as "maxReview")
 // stops the server with a message that names the event and the setting, so a mistake is found before it goes live.
-const SPEAKER_REVIEW_RANGES = { maxReviews: [1, 50], titleMaxWords: [3, 20] };
+const SPEAKER_REVIEW_RANGES = { maxReviews: [1, 50] };
 
 /** The event's speaker review settings with the defaults filled in. */
 function speakerReviewSettings(event) {

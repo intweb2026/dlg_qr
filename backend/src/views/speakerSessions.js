@@ -6,8 +6,6 @@
 
 const config = require("../config");
 const { agendaApiUrl } = require("../eventDates");
-const { speakerReviewSettings } = require("../events");
-const { loadList, saveList } = require("../savedLists");
 const { askGemini } = require("./testimonial");
 
 // Timeouts and cache lengths are in config.js, timing.speakerSessions.
@@ -74,9 +72,9 @@ async function fetchSessions(url) {
 }
 
 // Short titles, for the accordion headers, written by Gemini once per title and kept for the life of the server.
-// Kept per event, as event code to a Map of full title to short title, since each event sets its own word limit,
-// "speakerReviews.titleMaxWords" in events.json. A title Gemini could not shorten is not kept, so it is tried again
-// on the next fetch.
+// Kept per event, as event code to a Map of full title to short title. A title Gemini could not shorten is not kept,
+// so it is tried again on the next fetch. Every short title is at most TITLE_MAX_CHARS characters, in title case.
+const TITLE_MAX_CHARS = 60;
 const SHORTEN_WAIT_MS = 8000;
 const shortTitlesByEvent = new Map();
 // Event code to the shortening running now, so two requests at once for one event make one Gemini call.
@@ -87,14 +85,40 @@ function shortTitlesFor(code) {
   return shortTitlesByEvent.get(code);
 }
 
-/** The prompt for one event's word limit. */
-const shortenPrompt = (maxWords) => ({
+const SMALL_WORDS = new Set(["a", "an", "and", "as", "at", "but", "by", "for", "in", "nor", "of", "on", "or", "the", "to", "via", "vs"]);
+
+/** One word with a capital first letter, also after a hyphen, the rest lower case. */
+const capitalise = (word) => word.split("-").map((p) => p.charAt(0).toUpperCase() + p.slice(1).toLowerCase()).join("-");
+
+/**
+ * Title case, "The Role of AI in Early Diagnosis". Small words stay lower case except first and last. Words Gemini wrote
+ * with a capital, such as AI or mRNA, are kept. Text that is all capitals, like the agenda's own titles, is turned into
+ * title case word by word, leaving words of one or two letters and words with a digit in capitals.
+ */
+function titleCase(text) {
+  const shout = /[A-Z]/.test(text) && text === text.toUpperCase();
+  const words = text.split(" ").filter(Boolean);
+  return words
+    .map((w, i) => {
+      // A small word stays lower case, unless it starts the title, ends it or follows a colon.
+      const edge = i === 0 || i === words.length - 1 || words[i - 1].endsWith(":");
+      if (!edge && SMALL_WORDS.has(w.toLowerCase())) return w.toLowerCase();
+      if (shout) return w.length <= 2 || /\d/.test(w) ? w : capitalise(w);
+      return w === w.toLowerCase() ? capitalise(w) : w;
+    })
+    .join(" ");
+}
+
+/** The prompt for the short titles. */
+const shortenPrompt = () => ({
   label: "Session title shortening",
   system: `You shorten conference session titles for a compact list on a phone.
 
 Rules:
-- Write each title in ${maxWords} words or fewer, keeping its main topic and key terms. Count every word,
-  including "and", "of" and "the"; a title over ${maxWords} words is rejected.
+- Write each title in ${TITLE_MAX_CHARS} characters or fewer, spaces included, keeping its main topic and key terms.
+  A title over ${TITLE_MAX_CHARS} characters is rejected.
+- A title that already fits keeps its words, only its case changes.
+- Write it in title case, a capital letter on each main word, for example "The Role of AI in Early Diagnosis".
 - Use only words and ideas from the original title. Do not add speaker names, dates or new claims.
 - Drop filler such as "how", "the role of" when the topic stays clear.
 - Keep acronyms such as AI, CV, PCR as they are. No quotation marks and no full stop at the end.
@@ -115,33 +139,31 @@ Rules:
   maxOutputTokens: 2000,
 });
 
-/** A short title Gemini gave, tidied, or "" when it is empty or over maxWords words. */
-function cleanShort(short, full, maxWords) {
+/** A short title Gemini gave, tidied and in title case, or "" when it is empty or over TITLE_MAX_CHARS characters. */
+function cleanShort(short) {
   let text = String(short || "")
     .replace(/["“”]/g, "")
     .replace(/[.\s]+$/, "")
     .replace(/\s+/g, " ")
     .trim();
-  const words = text.split(" ").filter(Boolean).length;
-  if (!words || words > maxWords) return "";
-  // The agenda writes its titles in capitals, the short one follows it.
-  if (full === full.toUpperCase()) text = text.toUpperCase();
-  return text;
+  if (!text || text.length > TITLE_MAX_CHARS) return "";
+  return titleCase(text);
 }
 
 /** Asks Gemini for the event's titles not shortened yet, and keeps the answers in that event's map. */
-async function shortenTitles(titles, shortTitles, maxWords) {
+async function shortenTitles(titles, shortTitles) {
   const apiKey = (process.env.GEMINI_API_KEY || "").trim();
   if (!apiKey) return;
-  // A title that is short already needs no call.
+  // A title that is short already needs no call, unless it is all capitals: only Gemini can tell an acronym such as
+  // PCR from a word, so those go to it too.
   const todo = [];
   for (const t of new Set(titles)) {
     if (shortTitles.has(t)) continue;
-    if (t.split(" ").length <= maxWords) shortTitles.set(t, t);
+    if (t.length <= TITLE_MAX_CHARS && t !== t.toUpperCase()) shortTitles.set(t, titleCase(t));
     else todo.push(t);
   }
-  const prompt = shortenPrompt(maxWords);
-  // A title whose answer is over the word limit, or missing, is asked for once more on its own list.
+  const prompt = shortenPrompt();
+  // A title whose answer is over the character limit, or missing, is asked for once more on its own list.
   for (let attempt = 0; attempt < 2 && todo.length; attempt++) {
     const input = JSON.stringify(todo.map((title, i) => ({ id: String(i), title })));
     const response = await askGemini(apiKey, input, prompt);
@@ -149,7 +171,7 @@ async function shortenTitles(titles, shortTitles, maxWords) {
     const items = JSON.parse(raw).titles;
     for (const item of Array.isArray(items) ? items : []) {
       const full = todo[Number(item?.id)];
-      const short = full && cleanShort(item.short, full, maxWords);
+      const short = full && cleanShort(item.short);
       if (short) shortTitles.set(full, short);
     }
     todo.splice(0, todo.length, ...todo.filter((t) => !shortTitles.has(t)));
@@ -168,7 +190,7 @@ async function withShortTitles(event, list) {
     if (!shortening.has(code)) {
       shortening.set(
         code,
-        shortenTitles(missing, shortTitles, speakerReviewSettings(event).titleMaxWords)
+        shortenTitles(missing, shortTitles)
           .catch((err) => console.error(`Session title shortening for ${code} failed: ${err.message}`))
           .finally(() => shortening.delete(code))
       );

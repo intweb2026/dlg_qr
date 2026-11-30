@@ -6323,9 +6323,12 @@ html:has(.dlgfb-draw-standalone) body {
   color: #2b2f3a;
 }
 
+/* A session's title in question 6, the AI shortened one, at most 60 characters with spaces (TITLE_MAX_CHARS in
+   backend/src/views/speakerSessions.js). At 18px Montserrat Bold that fits in about two lines on a 393px phone,
+   where the question card is 344px wide. */
 .dlgfb-app .dlgfb-form-panel .dlgfb-session-pick-title {
   font-family: var(--fb-title);
-  font-size: 14px;
+  font-size: 18px;
   font-weight: 700;
   line-height: 1.45;
   color: var(--fbx-ink);
@@ -6761,4 +6764,65 @@ html:has(.dlgfb-draw-standalone) body {
 .dlgfb-app .dlgfb-event-dates-error {
   margin-top: 0.75rem;
   color: #b91c1c;
+}
+
+/* Question 6, the count of picked presentations floats at the foot of the screen while the question is in view and
+   its own counter has scrolled off. */
+.dlgfb-app .dlgfb-form-panel .dlgfb-sessions-float {
+  position: fixed;
+  left: 50%;
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  z-index: 40;
+  transform: translateX(-50%);
+  padding: 8px 16px;
+  border-radius: 999px;
+  /* The form's primary colour, the event colour with the same shading as the Submit button. */
+  background:
+    linear-gradient(90deg, rgba(0, 0, 0, 0.21) 0%, rgba(102, 102, 102, 0.14) 100%),
+    linear-gradient(0deg, var(--theme-secondary), var(--theme-secondary));
+  color: #fff;
+  font-family: var(--fb-title);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
+  pointer-events: none;
+  animation: dlgfb-float-in 0.18s ease-out;
+}
+
+@keyframes dlgfb-float-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 8px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dlgfb-app .dlgfb-form-panel .dlgfb-sessions-float {
+    animation: none;
+  }
+}
+
+/* Tick boxes of questions 6 and 9 with the same thin border as the radio buttons. */
+.dlgfb-app .dlgfb-form-panel .dlgfb-form-q-body .dlgfb-form-check-mark,
+.dlgfb-app .dlgfb-form-panel .dlgfb-session-pick .dlgfb-form-check-mark {
+  border-width: 1.5px;
+  border-color: #333;
+}
+
+.dlgfb-app .dlgfb-form-panel .dlgfb-session-pick input:checked + .dlgfb-form-check-mark,
+.dlgfb-app .dlgfb-form-panel .dlgfb-form-check input:checked + .dlgfb-form-check-mark {
+  border-color: var(--fbx-ink);
+}
+
+/* Every input box of the form on a white background. */
+.dlgfb-app .dlgfb-form-panel.dlgfb-form-panel input.dlgfb-form-control,
+.dlgfb-app .dlgfb-form-panel.dlgfb-form-panel .dlgfb-form-input,
+.dlgfb-app .dlgfb-form-panel.dlgfb-form-panel .dlgfb-form-textarea,
+.dlgfb-app .dlgfb-form-panel.dlgfb-form-panel textarea.dlgfb-form-control {
+  background: #fff;
 }
