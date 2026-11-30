@@ -80,9 +80,16 @@ const timing = {
   uploads: {
     orphanGrace: HOUR, // a file nothing holds is deleted once it is this old, so an upload waiting to be saved is kept
   },
-  // The speaker sessions read from the agenda API, see views/speakerSessions.js.
+  // The speaker sessions read from the agenda API, see views/speakerSessions.js. The last good list is also kept in the
+  // database and used when a read fails, see savedLists.js.
   speakerSessions: {
-    requestTimeout: 5 * SECOND,
+    requestTimeout: 15 * SECOND,
+    cache: 10 * MINUTE,
+    failureCache: MINUTE,
+  },
+  // The upcoming conferences read from the event website, see views/upcomingConferences.js. Kept the same way.
+  upcomingConferences: {
+    requestTimeout: 15 * SECOND,
     cache: 10 * MINUTE,
     failureCache: MINUTE,
   },
@@ -103,6 +110,9 @@ module.exports = {
   // One bearer token for the CRM export routes, the same for every event. Empty leaves those routes switched off.
   // A comma separated list is accepted so a new value can be added before the old one is removed.
   exportAccessTokens: envList("EXPORT_ACCESS_TOKEN"),
+  // The first feedback submission number, the entry number on the raffle and in the report, so the numbers do not
+  // show how few entries there are. Applied while an event has no submissions, see applyStartNumber in migrate.js.
+  feedbackStartNumber: Number.parseInt(process.env.FEEDBACK_START_NUMBER || "1", 10),
   // The CRM webhook that receives the feedback responses when the lucky draw starts, and the key it expects.
   sendFeedbackSubmissionToCrm: (process.env.SEND_FEEDBACK_SUBMISSION_TO_CRM || "false").toLowerCase() === "true",
   crmWebhookUrl: process.env.CRM_WEBHOOK_URL || "",

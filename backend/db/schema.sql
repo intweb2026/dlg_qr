@@ -156,3 +156,13 @@ CREATE TABLE IF NOT EXISTS `logbook` (
   KEY `logbook_created_idx` (`created_at`),
   KEY `logbook_kind_idx` (`kind`, `id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- The last good list read from the event website for the feedback form, one row per list (speaker_sessions,
+-- upcoming_conferences). Used when the website is slow or down, or after a restart, so the form keeps its questions.
+-- See src/savedLists.js.
+CREATE TABLE IF NOT EXISTS `website_lists` (
+  `name` varchar(50) NOT NULL,
+  `data` json NOT NULL,
+  `fetched_at` datetime(6) NOT NULL,
+  PRIMARY KEY (`name`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;

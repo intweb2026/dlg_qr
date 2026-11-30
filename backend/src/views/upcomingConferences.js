@@ -1,11 +1,15 @@
 // The upcoming conferences for the feedback form's last question, read from the event's own website.
 // The site is server rendered and puts its data in window.__INITIAL_DATA__; its upcomingEvents are used,
-// or its otherEvents when upcomingEvents is empty. Both empty, or the site not reachable, gives an empty
-// list and the form leaves the question out.
+// or its otherEvents when upcomingEvents is empty. Both empty, or the site not reachable, gives the last good
+// list, kept in the database (savedLists.js), and the form leaves the question out only when there has never been one.
 
-const CACHE_MS = 10 * 60 * 1000;
-const FAILURE_CACHE_MS = 60 * 1000;
-const TIMEOUT_MS = 5000;
+const config = require("../config");
+const { loadList, saveList } = require("../savedLists");
+
+// Timeouts and cache lengths are in config.js, timing.upcomingConferences.
+const TIMING = config.timing.upcomingConferences;
+// The name of the last good list in the website_lists table.
+const SAVED_AS = "upcoming_conferences";
 
 // Event code to { at, ttl, list }, so the website is fetched at most once per 10 minutes per event.
 const cache = new Map();
@@ -47,7 +51,7 @@ function conferencesFrom(data) {
 async function fetchConferences(website) {
   const res = await fetch(website, {
     headers: { "User-Agent": "event-feedback-form", Accept: "text/html" },
-    signal: AbortSignal.timeout(TIMEOUT_MS),
+    signal: AbortSignal.timeout(TIMING.requestTimeout),
   });
   if (!res.ok) throw new Error(`${website} answered ${res.status}`);
   return conferencesFrom(initialData(await res.text()));
@@ -63,13 +67,15 @@ async function upcomingConferences(req, res) {
 
   try {
     const list = await fetchConferences(website);
-    cache.set(code, { at: Date.now(), ttl: CACHE_MS, list });
+    if (!list.length) throw new Error(`${website} has no upcoming conferences in its page data`);
+    cache.set(code, { at: Date.now(), ttl: TIMING.cache, list });
+    await saveList(SAVED_AS, list);
     return res.json(list);
   } catch (err) {
     console.error(`Upcoming conferences for ${code}: ${err.message}`);
-    // Keep the last good list if there is one, and try the site again in a minute.
-    const list = hit ? hit.list : [];
-    cache.set(code, { at: Date.now(), ttl: FAILURE_CACHE_MS, list });
+    // Keep the last good list, from memory or else from the database, and try the site again in a minute.
+    const list = hit?.list?.length ? hit.list : (await loadList(SAVED_AS)) || [];
+    cache.set(code, { at: Date.now(), ttl: TIMING.failureCache, list });
     return res.json(list);
   }
 }

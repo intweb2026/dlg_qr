@@ -3,6 +3,7 @@ const config = require("./config");
 const { closeAll, hasLogin, loginFor, query, withDatabase } = require("./db");
 const { allEvents } = require("./events");
 const { startReportTimer } = require("./feedbackReport");
+const { applyStartNumber } = require("./migrate");
 
 // Stop at once when an active event has no database login, instead of failing on its first request.
 const missing = allEvents().filter((e) => e.active && !hasLogin(e.database));
@@ -25,6 +26,18 @@ async function endAdminSessions() {
   }
 }
 
+// FEEDBACK_START_NUMBER for any event that has no submissions yet, so it works without running migrate.
+async function applyStartNumbers() {
+  for (const e of allEvents()) {
+    if (!hasLogin(e.database)) continue;
+    try {
+      await withDatabase(e.database, () => applyStartNumber(e, { log: console.log }));
+    } catch (err) {
+      console.error(`${e.code}: the feedback start number was not applied, ${err.message}`);
+    }
+  }
+}
+
 const server = createApp().listen(config.port, () => {
   console.log(`Feedback API listening on port ${config.port}, /api/events/<code>`);
   for (const e of allEvents()) {
@@ -34,6 +47,7 @@ const server = createApp().listen(config.port, () => {
 });
 
 endAdminSessions();
+applyStartNumbers();
 
 // Emails each event's feedback submissions PDF the day after it ends, looked for every hour.
 startReportTimer();

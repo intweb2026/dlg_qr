@@ -60,10 +60,12 @@ const feedbackQuestions = [
     label: "Who would you like to see at our next conference?",
     hint: "Companies, organizations or industry groups.",
     type: "list",
+    // The number sits beside each box, not in it.
+    numbered: true,
     fields: [
-      { placeholder: "1. Enter suggestion" },
-      { placeholder: "2. Enter suggestion" },
-      { placeholder: "3. Enter suggestion" },
+      { placeholder: "Enter suggestion" },
+      { placeholder: "Enter suggestion" },
+      { placeholder: "Enter suggestion" },
     ],
   },
   {
