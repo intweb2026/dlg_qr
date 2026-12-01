@@ -80,9 +80,17 @@ const timing = {
   uploads: {
     orphanGrace: HOUR, // a file nothing holds is deleted once it is this old, so an upload waiting to be saved is kept
   },
-  // The speaker sessions read from the agenda API, see views/speakerSessions.js.
+  // The speaker sessions read from the agenda API, see views/speakerSessions.js. The last good list is also kept in the
+  // database and used when a read fails, see savedLists.js.
   speakerSessions: {
-    requestTimeout: 5 * SECOND,
+    requestTimeout: 15 * SECOND,
+    cache: 10 * MINUTE,
+    // A failed fetch is reused this long. Shorter than the form's 10 second retry, so each retry asks the site again.
+    failureCache: 5 * SECOND,
+  },
+  // The upcoming conferences read from the event website, see views/upcomingConferences.js. Kept the same way.
+  upcomingConferences: {
+    requestTimeout: 15 * SECOND,
     cache: 10 * MINUTE,
     // A failed fetch is reused this long. Shorter than the form's 10 second retry, so each retry asks the site again.
     failureCache: 5 * SECOND,

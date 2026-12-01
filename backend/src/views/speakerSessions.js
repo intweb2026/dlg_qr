@@ -1,14 +1,18 @@
 // The speaker sessions for the feedback form's session reviews, read from the event website's agenda API.
 // The API is "links.agendaApi" in events.json, or <website>/api/agenda when that is not set. Only the entries
 // with status "speaker" are sessions; the "day" entries name the days. The site not reachable, or no speaker
-// entries, gives an empty list and the form leaves the reviews out. Each title also gets a short one from Gemini.
+// entries, gives the last good list, kept in the database (savedLists.js), and the form leaves the reviews out only
+// when there has never been one. Each title also gets a short one from Gemini.
 
 const config = require("../config");
 const { agendaApiUrl } = require("../eventDates");
 const { askGemini } = require("./testimonial");
+const { loadList, saveList } = require("../savedLists");
 
 // Timeouts and cache lengths are in config.js, timing.speakerSessions.
 const TIMING = config.timing.speakerSessions;
+// The name of the last good list in the website_lists table, used when the agenda cannot be read.
+const SAVED_AS = "speaker_sessions";
 
 // Event code to { at, ttl, list }, so the agenda is fetched at most once per 10 minutes per event.
 const cache = new Map();
@@ -254,13 +258,23 @@ async function speakerSessions(req, res) {
   }
 
   try {
-    const list = await withShortTitles(req.event, await fetchSessions(url));
+    const sessions = await fetchSessions(url);
+    if (!sessions.length) throw new Error(`${url} has no speaker sessions`);
+    const list = await withShortTitles(req.event, sessions);
     cache.set(code, { at: Date.now(), ttl: TIMING.cache, list });
+    await saveList(SAVED_AS, list);
     return res.json(list);
   } catch (err) {
     console.error(`Speaker sessions for ${code}: ${err.message}`);
-    // Keep the last good list if there is one. Without one the form is told the site failed, so it can try again.
-    const list = hit ? hit.list : [];
+    // Keep the last good list, from memory or else from the database. Without one the form is told the site failed,
+    // so it retries (FeedbackForm.js), and each retry asks the agenda again once TIMING.failureCache has passed.
+    let list = hit?.list?.length ? hit.list : null;
+    if (!list) {
+      list = (await loadList(SAVED_AS)) || [];
+      // The saved short titles count as known, so Gemini is not asked for them again after a restart.
+      const shortTitles = shortTitlesFor(code);
+      for (const s of list) if (s.short_title && !shortTitles.has(s.title)) shortTitles.set(s.title, s.short_title);
+    }
     cache.set(code, { at: Date.now(), ttl: TIMING.failureCache, list, failed: true });
     return list.length ? res.json(list) : unavailable(res);
   }
