@@ -70,8 +70,35 @@ async function fetchSessions(url) {
 
 // Short titles, for the accordion headers, written by Gemini once per title and kept for the life of the server.
 // Kept per event, as event code to a Map of full title to short title. A title Gemini could not shorten is not kept,
-// so it is tried again on the next fetch. Every short title is at most TITLE_MAX_CHARS characters, in title case.
-const TITLE_MAX_CHARS = 60;
+// so it is tried again on the next fetch. Every short title is in title case and fits TITLE_LINES lines of the form.
+//
+// The form shows a title on a 393px phone at 15px Montserrat semi-bold in a box about 252px wide, which holds about
+// 26 characters a line. A plain character limit is not enough, because a long word that does not fit moves to the next
+// line and leaves the first one short, as "AI and Analytics for / Agricultural Byproduct / Innovation" (54 characters,
+// three lines). So a title is checked by wrapping its words at LINE_CHARS, and must also stay within TITLE_MAX_CHARS.
+const TITLE_MAX_CHARS = 45;
+const LINE_CHARS = 26;
+const TITLE_LINES = 2;
+// Gemini is asked again for the titles whose answer did not fit, this many times in all.
+const SHORTEN_ATTEMPTS = 3;
+
+/** How many lines the title takes when its words wrap at LINE_CHARS characters a line. */
+function lineCount(text) {
+  let lines = 1;
+  let used = 0;
+  for (const word of text.split(" ").filter(Boolean)) {
+    const need = used ? used + 1 + word.length : word.length;
+    if (need <= LINE_CHARS) used = need;
+    else {
+      lines += 1;
+      used = word.length;
+    }
+  }
+  return lines;
+}
+
+/** True when the title is within TITLE_MAX_CHARS and wraps to TITLE_LINES lines or fewer on the form. */
+const fitsTitle = (text) => text.length <= TITLE_MAX_CHARS && lineCount(text) <= TITLE_LINES;
 const SHORTEN_WAIT_MS = 8000;
 const shortTitlesByEvent = new Map();
 // Event code to the shortening running now, so two requests at once for one event make one Gemini call.
@@ -82,7 +109,10 @@ function shortTitlesFor(code) {
   return shortTitlesByEvent.get(code);
 }
 
-const SMALL_WORDS = new Set(["a", "an", "and", "as", "at", "but", "by", "for", "in", "nor", "of", "on", "or", "the", "to", "via", "vs"]);
+// Two letter English words that are not acronyms, so "IS" in an all capitals title becomes "Is".
+const SHORT_WORDS = new Set(["am", "an", "as", "at", "be", "by", "do", "go", "he", "if", "in", "is", "it", "me", "my", "no", "of", "on", "or", "so", "to", "up", "us", "we"]);
+
+const SMALL_WORDS = new Set(["a", "an", "and", "as", "at", "but", "by", "for", "in", "nor", "of", "on", "or", "the", "to", "via", "vs", "with", "into", "from"]);
 
 /** One word with a capital first letter, also after a hyphen, the rest lower case. */
 const capitalise = (word) => word.split("-").map((p) => p.charAt(0).toUpperCase() + p.slice(1).toLowerCase()).join("-");
@@ -100,7 +130,12 @@ function titleCase(text) {
       // A small word stays lower case, unless it starts the title, ends it or follows a colon.
       const edge = i === 0 || i === words.length - 1 || words[i - 1].endsWith(":");
       if (!edge && SMALL_WORDS.has(w.toLowerCase())) return w.toLowerCase();
-      if (shout) return w.length <= 2 || /\d/.test(w) ? w : capitalise(w);
+      if (shout) {
+        // Words of one or two letters stay in capitals as acronyms (AI, CV, EU), unless they are common English words.
+        const bare = w.replace(/[^A-Za-z0-9]/g, "");
+        const acronym = (bare.length <= 2 && !SHORT_WORDS.has(bare.toLowerCase())) || /\d/.test(w);
+        return acronym ? w : capitalise(w);
+      }
       return w === w.toLowerCase() ? capitalise(w) : w;
     })
     .join(" ");
@@ -113,7 +148,11 @@ const shortenPrompt = () => ({
 
 Rules:
 - Write each title in ${TITLE_MAX_CHARS} characters or fewer, spaces included, keeping its main topic and key terms.
-  A title over ${TITLE_MAX_CHARS} characters is rejected.
+  It is shown on two lines of about ${LINE_CHARS} characters each, and a word that does not fit moves to the next line,
+  so prefer short words; a title that needs a third line is rejected. Use the room: aim for 35 to ${TITLE_MAX_CHARS}
+  characters, a title much shorter than the original loses its meaning.
+- It must read as natural English, keeping the small words that join it ("and", "of", "in", "for"). Do not abbreviate
+  words (no "Ops", "Ag", "OS") unless the original title does, and do not drop words into a list of keywords.
 - A title that already fits keeps its words, only its case changes.
 - Write it in title case, a capital letter on each main word, for example "The Role of AI in Early Diagnosis".
 - Use only words and ideas from the original title. Do not add speaker names, dates or new claims.
@@ -136,14 +175,14 @@ Rules:
   maxOutputTokens: 2000,
 });
 
-/** A short title Gemini gave, tidied and in title case, or "" when it is empty or over TITLE_MAX_CHARS characters. */
+/** A short title Gemini gave, tidied and in title case, or "" when it is empty or too long for TITLE_LINES lines. */
 function cleanShort(short) {
   let text = String(short || "")
     .replace(/["“”]/g, "")
     .replace(/[.\s]+$/, "")
     .replace(/\s+/g, " ")
     .trim();
-  if (!text || text.length > TITLE_MAX_CHARS) return "";
+  if (!text || !fitsTitle(text)) return "";
   return titleCase(text);
 }
 
@@ -156,12 +195,12 @@ async function shortenTitles(titles, shortTitles) {
   const todo = [];
   for (const t of new Set(titles)) {
     if (shortTitles.has(t)) continue;
-    if (t.length <= TITLE_MAX_CHARS && t !== t.toUpperCase()) shortTitles.set(t, titleCase(t));
+    if (fitsTitle(t) && t !== t.toUpperCase()) shortTitles.set(t, titleCase(t));
     else todo.push(t);
   }
   const prompt = shortenPrompt();
-  // A title whose answer is over the character limit, or missing, is asked for once more on its own list.
-  for (let attempt = 0; attempt < 2 && todo.length; attempt++) {
+  // A title whose answer does not fit, or is missing, is asked for again on its own list.
+  for (let attempt = 0; attempt < SHORTEN_ATTEMPTS && todo.length; attempt++) {
     const input = JSON.stringify(todo.map((title, i) => ({ id: String(i), title })));
     const response = await askGemini(apiKey, input, prompt);
     const raw = (response.candidates?.[0]?.content?.parts || []).map((p) => p.text || "").join("");
@@ -197,6 +236,9 @@ async function withShortTitles(event, list) {
   return list.map((s) => ({ ...s, short_title: shortTitles.get(s.title) || "" }));
 }
 
+/** The event website did not answer and there is no earlier list, the form retries (FeedbackForm.js). */
+const unavailable = (res) => res.status(503).json({ detail: "The event website did not answer.", code: "website_unavailable" });
+
 async function speakerSessions(req, res) {
   const { code } = req.event;
   const url = agendaApiUrl(req.event);
@@ -207,6 +249,7 @@ async function speakerSessions(req, res) {
   // Gemini again.
   if (hit && Date.now() - hit.at < hit.ttl) {
     const shortTitles = shortTitlesFor(code);
+    if (hit.failed && !hit.list.length) return unavailable(res);
     return res.json(hit.list.map((s) => (s.short_title ? s : { ...s, short_title: shortTitles.get(s.title) || "" })));
   }
 
@@ -216,10 +259,10 @@ async function speakerSessions(req, res) {
     return res.json(list);
   } catch (err) {
     console.error(`Speaker sessions for ${code}: ${err.message}`);
-    // Keep the last good list if there is one, and try the agenda again in a minute.
+    // Keep the last good list if there is one. Without one the form is told the site failed, so it can try again.
     const list = hit ? hit.list : [];
-    cache.set(code, { at: Date.now(), ttl: TIMING.failureCache, list });
-    return res.json(list);
+    cache.set(code, { at: Date.now(), ttl: TIMING.failureCache, list, failed: true });
+    return list.length ? res.json(list) : unavailable(res);
   }
 }
 

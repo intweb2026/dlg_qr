@@ -84,7 +84,8 @@ const timing = {
   speakerSessions: {
     requestTimeout: 5 * SECOND,
     cache: 10 * MINUTE,
-    failureCache: MINUTE,
+    // A failed fetch is reused this long. Shorter than the form's 10 second retry, so each retry asks the site again.
+    failureCache: 5 * SECOND,
   },
 };
 

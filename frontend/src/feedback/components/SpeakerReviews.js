@@ -12,7 +12,10 @@ export const REVIEWS_KEY = "speaker_reviews";
 // in backend/events.json with its default in backend/src/events.js, and comes in the event config. The backend checks
 // the same limit on submit.
 
-const SMALL_WORDS = new Set(["a", "an", "and", "as", "at", "but", "by", "for", "in", "nor", "of", "on", "or", "the", "to", "via", "vs"]);
+// Two letter English words that are not acronyms, so "IS" in an all capitals title becomes "Is".
+const SHORT_WORDS = new Set(["am", "an", "as", "at", "be", "by", "do", "go", "he", "if", "in", "is", "it", "me", "my", "no", "of", "on", "or", "so", "to", "up", "us", "we"]);
+
+const SMALL_WORDS = new Set(["a", "an", "and", "as", "at", "but", "by", "for", "in", "nor", "of", "on", "or", "the", "to", "via", "vs", "with", "into", "from"]);
 
 const capitalise = (word) => word.split("-").map((p) => p.charAt(0).toUpperCase() + p.slice(1).toLowerCase()).join("-");
 
@@ -28,7 +31,12 @@ function titleCase(text) {
       // A small word stays lower case, unless it starts the title, ends it or follows a colon.
       const edge = i === 0 || i === words.length - 1 || words[i - 1].endsWith(":");
       if (!edge && SMALL_WORDS.has(w.toLowerCase())) return w.toLowerCase();
-      if (shout) return w.length <= 2 || /\d/.test(w) ? w : capitalise(w);
+      if (shout) {
+        // Words of one or two letters stay in capitals as acronyms (AI, CV, EU), unless they are common English words.
+        const bare = w.replace(/[^A-Za-z0-9]/g, "");
+        const acronym = (bare.length <= 2 && !SHORT_WORDS.has(bare.toLowerCase())) || /\d/.test(w);
+        return acronym ? w : capitalise(w);
+      }
       return w === w.toLowerCase() ? capitalise(w) : w;
     })
     .join(" ");

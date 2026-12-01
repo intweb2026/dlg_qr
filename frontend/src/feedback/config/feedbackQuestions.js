@@ -13,7 +13,7 @@ const feedbackQuestions = [
     key: "conference_thoughts",
     step: 2,
     label: "Could you share a brief testimonial?",
-    hint: "Few words are Fine. AI can polish your response.",
+    hint: "Few words are fine. AI can polish your response.",
     type: "textarea",
     placeholder: "Share your experience...",
     aiSuggestion: true,

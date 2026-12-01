@@ -4,7 +4,8 @@
 // list and the form leaves the question out.
 
 const CACHE_MS = 10 * 60 * 1000;
-const FAILURE_CACHE_MS = 60 * 1000;
+// A failed fetch is reused this long. Shorter than the form's 10 second retry, so each retry asks the site again.
+const FAILURE_CACHE_MS = 5 * 1000;
 const TIMEOUT_MS = 5000;
 
 // Event code to { at, ttl, list }, so the website is fetched at most once per 10 minutes per event.
@@ -53,13 +54,16 @@ async function fetchConferences(website) {
   return conferencesFrom(initialData(await res.text()));
 }
 
+/** The event website did not answer and there is no earlier list, the form retries (FeedbackForm.js). */
+const unavailable = (res) => res.status(503).json({ detail: "The event website did not answer.", code: "website_unavailable" });
+
 async function upcomingConferences(req, res) {
   const { code } = req.event;
   const website = req.event.links?.website;
   if (!website) return res.json([]);
 
   const hit = cache.get(code);
-  if (hit && Date.now() - hit.at < hit.ttl) return res.json(hit.list);
+  if (hit && Date.now() - hit.at < hit.ttl) return hit.failed && !hit.list.length ? unavailable(res) : res.json(hit.list);
 
   try {
     const list = await fetchConferences(website);
@@ -67,10 +71,10 @@ async function upcomingConferences(req, res) {
     return res.json(list);
   } catch (err) {
     console.error(`Upcoming conferences for ${code}: ${err.message}`);
-    // Keep the last good list if there is one, and try the site again in a minute.
+    // Keep the last good list if there is one. Without one the form is told the site failed, so it can try again.
     const list = hit ? hit.list : [];
-    cache.set(code, { at: Date.now(), ttl: FAILURE_CACHE_MS, list });
-    return res.json(list);
+    cache.set(code, { at: Date.now(), ttl: FAILURE_CACHE_MS, list, failed: true });
+    return list.length ? res.json(list) : unavailable(res);
   }
 }
 

@@ -9,6 +9,7 @@ import SpeakerReviews, { REVIEWS_KEY, reviewsToSubmit } from "../components/Spea
 import TestimonialAssist, { AutoGrowTextarea, PolishButton, RollBackButton, testimonialHelper, testimonialOriginal } from "../components/TestimonialAssist";
 import feedbackQuestions, { SESSIONS_AFTER } from "../config/feedbackQuestions";
 import { useToast } from "../context/ToastContext";
+import { isValidEmail } from "../utils/email";
 import { hasSubmittedOnDevice, markSubmittedOnDevice, readEntryHolder, readEntryNumber, saveEntryHolder, saveEntryNumber } from "../utils/device";
 
 // eslint-disable-next-line no-unused-vars -- used by the commented-out chips under the intro
@@ -97,7 +98,6 @@ function openingText(opensAt, timeZone) {
 }
 
 // Light check only, the backend validates the email properly.
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function isAnswered(v) {
   if (Array.isArray(v)) return v.length > 0;
@@ -288,6 +288,10 @@ function clearDraft() {
   }
 }
 
+// Questions 6 and 9 come from the event website, a failed request is tried again this many times, this far apart.
+const WEBSITE_RETRIES = 5;
+const WEBSITE_RETRY_MS = 10000;
+
 export default function FeedbackForm() {
   const notify = useToast();
   const eventPath = useEventPath();
@@ -376,18 +380,26 @@ export default function FeedbackForm() {
     let cancelled = false;
     setView("form");
     loadAttendees();
-    // Without the list the last question is left out, so a failure needs no message.
-    api
-      .get("/upcoming-conferences/")
-      .then(({ data: list }) => !cancelled && setUpcomingConferences(Array.isArray(list) ? list : []))
-      .catch(() => {});
-    // Without the sessions the reviews are left out, so a failure needs no message.
-    api
-      .get("/speaker-sessions/")
-      .then(({ data: list }) => !cancelled && setSpeakerSessions(Array.isArray(list) ? list : []))
-      .catch(() => {});
+    // Both lists come from the event website. A failed request is tried again up to WEBSITE_RETRIES times,
+    // WEBSITE_RETRY_MS apart; the question appears when one answers. When all fail the question is left out, with
+    // no message. An empty list is an answer, the site has none, and is not retried.
+    const timers = [];
+    const loadList = (path, set, retriesLeft = WEBSITE_RETRIES) =>
+      api
+        .get(path)
+        .then(({ data: list }) => !cancelled && set(Array.isArray(list) ? list : []))
+        .catch((err) => {
+          const status = err?.response?.status;
+          // A refused request (closed form, unknown event) would fail the same way again.
+          const retryable = !status || status >= 500;
+          if (cancelled || !retryable || retriesLeft <= 0) return;
+          timers.push(setTimeout(() => loadList(path, set, retriesLeft - 1), WEBSITE_RETRY_MS));
+        });
+    loadList("/upcoming-conferences/", setUpcomingConferences);
+    loadList("/speaker-sessions/", setSpeakerSessions);
     return () => {
       cancelled = true;
+      timers.forEach(clearTimeout);
     };
     // Only on page load, a later config reload must not reset a form in progress.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -432,7 +444,7 @@ export default function FeedbackForm() {
     else if (attendee.is_new) {
       if (attendee.company_name.trim().length < 2) next.company = true;
       const email = attendee.email.trim();
-      if (!EMAIL_RE.test(email)) next.email = true;
+      if (!isValidEmail(email)) next.email = true;
     }
     questions.forEach((q) => {
       if (q.required && !isComplete(q, answers)) next[q.key] = true;
@@ -524,6 +536,16 @@ export default function FeedbackForm() {
       }
       setConfirming(false);
       if (notOpenYet(err)) return;
+      // The server refused a field of the new attendee, such as the email. Mark it on the form, as the form's own
+      // check does, with the server's message, so it never shows as "Something went wrong".
+      const fields = err?.response?.status === 400 ? err.response.data?.new_attendee : null;
+      if (fields && typeof fields === "object") {
+        setErrors((e) => ({ ...e, email: !!fields.email, company: !!fields.company_name, attendee: !!fields.full_name }));
+        const message = [fields.email, fields.company_name, fields.full_name].flat().find((m) => typeof m === "string");
+        document.getElementById("q-attendee")?.scrollIntoView({ behavior: "smooth", block: "center" });
+        notify(message || "Check your name, company and email.", "danger", { title: "Not submitted" });
+        return;
+      }
       if (code === "already_submitted" && !attendee.is_new) {
         setAttendees((list) => (list || []).filter((a) => a.attendee_id !== attendee.attendee_id));
         setAttendee(null);
@@ -722,7 +744,7 @@ export default function FeedbackForm() {
                         <input
                           type="text"
                           className={`dlgfb-form-input dlgfb-form-other${invalid && !(answers[`${q.key}_other`] || "").trim() ? " dlgfb-is-invalid" : ""}`}
-                          placeholder={q.otherPlaceholder || "Please specify *"}
+                          placeholder={q.otherPlaceholder || "Please specify"}
                           aria-label="Please specify"
                           maxLength={200}
                           autoFocus
