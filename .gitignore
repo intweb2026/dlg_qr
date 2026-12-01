@@ -1,4 +1,7 @@
 node_modules
+# Compiled builds. The site builds into frontend/build, a build at the root is never committed.
+/build
+build/
 .DS_Store
 *.log
 
