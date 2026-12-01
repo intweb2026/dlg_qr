@@ -1,12 +1,21 @@
-node_modules
-# Compiled builds. The site builds into frontend/build, a build at the root is never committed.
-/build
+# The only .gitignore in the repo. Paths starting with backend/ or frontend/ apply to that folder only.
+
+# Dependencies and compiled builds, in any folder. The site builds into frontend/build.
+node_modules/
 build/
+
+# System and log files
 .DS_Store
 *.log
 
-# Backend entries. backend/.gitignore also covers them.
+# Backend settings and secrets, made on each server and never committed
 backend/.env
+# Database logins, one per event database. backend/databases.example.json shows the format.
+backend/databases.json
+
+# Images and videos uploaded on the admin Event Details page
+backend/uploads/
+
+# Left over from the old Django backend, safe to delete
 backend/venv/
 __pycache__/
-backend/events.json
