@@ -59,7 +59,6 @@ const feedbackQuestions = [
     hint: "Companies, organizations or industry groups.",
     type: "list",
     // The number sits beside each box, not in it.
-    numbered: true,
     fields: [
       { placeholder: "Suggestion 1", required: true },
       { placeholder: "Suggestion 2" },
