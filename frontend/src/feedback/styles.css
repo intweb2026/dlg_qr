@@ -1306,7 +1306,6 @@ body.dlgfb-body-active {
 .dlgfb-app .dlgfb-form-logo {
   display: block;
   width: auto;
-  height: 96px;
   max-width: 70%;
   margin: 16px auto;
   object-fit: contain;
@@ -1324,16 +1323,14 @@ body.dlgfb-body-active {
 /* Phones up to 425px wide, a wide logo is held to 220px so it does not fill the header. */
 @media (max-width: 425px) {
   .dlgfb-app .dlgfb-form-logo {
-    height: 64px;
     max-width: min(60%, 220px);
   }
 }
 
-/* From tablet width the logo is held to 58px tall and 290px wide, so a wide logo, such as a name written beside
-   the mark, does not stretch across the page. */
+/* From tablet width the logo is held to 290px wide, so a wide logo, such as a name written beside the mark, does not
+   stretch across the page. */
 @media (min-width: 768px) {
   .dlgfb-app .dlgfb-form-logo {
-    height: 58px;
     max-width: min(70%, 290px);
     margin-top: 36px;
     margin-bottom: 36px;
@@ -3070,6 +3067,7 @@ body.dlgfb-body-active {
   padding: 0.5rem 0.9rem;
   border-radius: 8px;
   transition: background-color 0.15s, color 0.15s;
+  white-space: nowrap;
 }
 
 .dlgfb-app .dlgfb-admin-link:hover {
@@ -3107,9 +3105,11 @@ body.dlgfb-body-active {
   font-weight: 600;
   font-size: 0.9rem;
   text-transform: capitalize;
+  white-space: nowrap;
 }
 
 .dlgfb-app .dlgfb-btn-signout {
+  white-space: nowrap;
   color: #fff;
   border: 1px solid rgba(255, 255, 255, 0.35);
   background: transparent;
