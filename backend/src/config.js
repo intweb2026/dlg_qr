@@ -61,7 +61,7 @@ const timing = {
   // The event website's agenda and location, see eventDates.js.
   eventDates: {
     requestTimeout: 5 * SECOND,
-    cache: DAY, // a good answer is reused this long, the CRM sync reads it again with the delegates, see crmDelegates.js
+    cache: 15 * MINUTE, // a good answer is reused this long, so a change to the agenda shows within 15 minutes
     failureCache: 10 * MINUTE, // a failed or empty answer is reused this long
     noZoneGrace: 36 * HOUR, // without a time zone, the last day is over everywhere this long after it starts in UTC
     earliestZoneLead: 14 * HOUR, // without a time zone, the first day starts this long before it starts in UTC (UTC+14)

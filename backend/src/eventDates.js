@@ -7,9 +7,9 @@
 // The first day opens the feedback form: it takes answers from 12:00 AM of the first day where the event is held, and
 // then stays open for good. "eventStartDate": "2026-11-09" in events.json, when set, is used instead of the agenda.
 //
-// The dates are read from the website once a day, at the same time as the registered delegates (crmDelegates.js calls
-// refreshEventDates whenever it syncs, the daily sync and Sync now included), so a changed date reaches the form
-// opening, the report and the sync stop by itself. A failed read keeps the dates last read and tries again in 10 minutes.
+// The dates are read from the website again every 15 minutes (timing.eventDates.cache), and also whenever the
+// registered delegates sync (crmDelegates.js calls refreshEventDates, the daily sync and Sync now included), so a
+// changed date reaches the form opening, the report and the sync stop by itself. A failed read keeps the dates last read and tries again in 10 minutes.
 //
 // The sync stops when that day ends where the event is held: at 11:59 PM in Anaheim for an event in the USA, not in
 // India. The place is the website's "event_Location", "Anaheim, California, USA", read from the same page data the
@@ -27,7 +27,7 @@ const TIMING = config.timing.eventDates;
 
 const MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
 
-// Event code to { at, ttl, dates, okAt, error }, so the agenda is read at most once a day per event. at is the last try,
+// Event code to { at, ttl, dates, okAt, error }, so the agenda is read at most once every 15 minutes per event. at is the last try,
 // okAt the last read that worked, error why the last try failed.
 const cache = new Map();
 // Event code to { at, ttl, location, okAt, error }, the same for the website's location.
@@ -83,7 +83,7 @@ function configuredEndDate(event) {
   return configuredDate(event.eventEndDate);
 }
 
-/** The agenda's first and last days, { start, end }, each UTC midnight or null. Read at most once a day. */
+/** The agenda's first and last days, { start, end }, each UTC midnight or null. Read at most once every 15 minutes. */
 async function agendaDates(event, by = "automatic") {
   const url = agendaApiUrl(event);
   if (!url) return { start: null, end: null };

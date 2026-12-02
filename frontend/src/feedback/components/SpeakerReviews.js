@@ -210,7 +210,7 @@ export default function SpeakerReviews({ sessions, reviews, maxReviews, onChange
           <input
             type="search"
             className="dlgfb-form-control"
-            placeholder="Search presentations"
+            placeholder="Search"
             aria-label="Search presentations by title, speaker or organization"
             autoComplete="off"
             autoCorrect="off"

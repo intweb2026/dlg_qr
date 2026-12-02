@@ -492,9 +492,10 @@ export default function FeedbackForm() {
           if (polished) feedback_data[`${q.key}_original`] = original;
           feedback_data[`${q.key}_version`] = polished ? "polished" : "original";
         }
-        // The marketing question is saved when Yes or No was picked.
-        const consent = answers[`${q.key}_consent`];
-        if (consent === "Yes" || consent === "No") feedback_data[`${q.key}_consent`] = consent;
+        // The consent question starts on Yes. It is saved when a testimonial was written, or when Yes or No was picked.
+        const picked = answers[`${q.key}_consent`];
+        const consent = picked === "Yes" || picked === "No" ? picked : isAnswered(v) ? "Yes" : undefined;
+        if (consent) feedback_data[`${q.key}_consent`] = consent;
       }
       if (isAnswered(v)) feedback_data[q.key] = typeof v === "string" ? v.trim() : v;
     });

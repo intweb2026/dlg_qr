@@ -153,6 +153,16 @@ describe("feedback flow", () => {
     assert.equal(r2.data.code, "already_submitted");
   });
 
+  test("Polish declines links, email addresses, code and symbols before the AI, without using an attempt", async () => {
+    const session = "guard-rails-session-01";
+    for (const text of ["visit www.example.com for more", "write to me at someone@example.com", "<script>alert(1)</script> was here", "12345 !!!! #### 67890", "what is this", "how does this work"]) {
+      const r = await api("POST", "/feedback/suggest-testimonial/", { body: { text, session } });
+      assert.equal(r.status, 422, text);
+      assert.equal(r.data.code, "not_feedback", text);
+      assert.equal(r.data.remaining, undefined, text);
+    }
+  });
+
   test("submit saves the display name and company alias", async () => {
     const body = { attendee_id: a1, alias_name: "  Priya   S ", company_alias_name: "Shell plc", feedback_data: { x: 1 } };
     const r = await api("POST", "/feedback/submit/", { body });
@@ -2184,8 +2194,8 @@ describe("event dates refresh", () => {
     assert.equal(d.report_due_at, "2026-11-11T08:00:00.000Z");
     assert.equal(d.readable, true);
     assert.ok(d.read_at && d.next_read_at && d.error === null);
-    // The next read is a day after the last one.
-    assert.ok(Math.abs(new Date(d.next_read_at) - new Date(d.read_at) - 24 * 3600 * 1000) < 5000);
+    // The next read is 15 minutes after the last one.
+    assert.ok(Math.abs(new Date(d.next_read_at) - new Date(d.read_at) - 15 * 60 * 1000) < 5000);
   });
 
   test("the site config carries the event's time zone, which the admin panel shows every time in", async () => {
@@ -2197,7 +2207,7 @@ describe("event dates refresh", () => {
     assert.equal((await api("GET", "/")).data.event_time_zone, null); // no website, nothing to take it from
   });
 
-  test("the dates are read once a day, and again when refreshed", async () => {
+  test("the dates are read every 15 minutes, and again when refreshed", async () => {
     await info();
     await info();
     assert.equal(hits, 1);
