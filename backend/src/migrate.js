@@ -125,25 +125,7 @@ async function migrate(event, { log = () => {} } = {}) {
       );
       log(`${event.code}: created admin user ${username}.`);
     }
-    await applyStartNumber(event, { log });
   });
 }
 
-/**
- * Makes the next feedback submission number FEEDBACK_START_NUMBER while the event has no submissions. Once there is a
- * submission it does nothing, so entry numbers already given out never change. Runs inside withDatabase.
- */
-async function applyStartNumber(event, { log = () => {} } = {}) {
-  const start = config.feedbackStartNumber;
-  if (!Number.isInteger(start) || start < 1) return;
-  const [{ count }] = await query("SELECT COUNT(*) AS count FROM feedback_submissions");
-  if (count) return;
-  const [row] = await query(
-    "SELECT AUTO_INCREMENT AS next FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'feedback_submissions'"
-  );
-  if (Number(row?.next) === start) return;
-  await query(`ALTER TABLE feedback_submissions AUTO_INCREMENT = ${start}`);
-  log(`${event.code}: the first feedback submission will be number ${start}.`);
-}
-
-module.exports = { migrate, applyStartNumber };
+module.exports = { migrate };

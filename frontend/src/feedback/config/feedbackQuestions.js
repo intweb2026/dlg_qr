@@ -13,11 +13,11 @@ const feedbackQuestions = [
     key: "conference_thoughts",
     step: 2,
     label: "Could you share a brief testimonial?",
-    hint: "Few words are Fine. AI can polish your response.",
+    hint: "Few words are fine. AI can polish your response.",
     type: "textarea",
     placeholder: "Share your experience...",
     aiSuggestion: true,
-    consentLabel: "May we use your testimonial to market future events?",
+    consentLabel: "May we use your testimonial to share with others?",
   },
   {
     key: "heard_about",
@@ -34,9 +34,9 @@ const feedbackQuestions = [
       "LinkedIn or social media",
       "Industry publication or association",
       "Attended a previous event",
-      "Other (How did you hear?)",
+      "Other",
     ],
-    other: "Other (How did you hear?)",
+    other: "Other",
     otherPlaceholder: "Please specify",
   },
     {
@@ -59,7 +59,7 @@ const feedbackQuestions = [
     hint: "Companies, organizations or industry groups.",
     type: "list",
     // The number sits beside each box, not in it.
-    numbered: true,
+    numbered: false,
     fields: [
       { placeholder: "Suggestion 1", required: true },
       { placeholder: "Suggestion 2" },
@@ -115,7 +115,7 @@ const legacyLabels = {
   speaker_reviews: "Which presentations did you find most valuable?",
   conference_thoughts_original: "Original words, before Polish",
   conference_thoughts_version: "Polished with AI or own words",
-  conference_thoughts_consent: "May we use your testimonial to market future events?",
+  conference_thoughts_consent: "May we use your testimonial to share with others?",
   overall_rating: "How would you rate the overall event?",
   session_format: "Which session format was most valuable to you?",
   valued_aspects: "Which aspects did you value most?",

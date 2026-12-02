@@ -26,18 +26,6 @@ async function endAdminSessions() {
   }
 }
 
-// FEEDBACK_START_NUMBER for any event that has no submissions yet, so it works without running migrate.
-async function applyStartNumbers() {
-  for (const e of allEvents()) {
-    if (!hasLogin(e.database)) continue;
-    try {
-      await withDatabase(e.database, () => applyStartNumber(e, { log: console.log }));
-    } catch (err) {
-      console.error(`${e.code}: the feedback start number was not applied, ${err.message}`);
-    }
-  }
-}
-
 const server = createApp().listen(config.port, () => {
   console.log(`Feedback API listening on port ${config.port}, /api/events/<code>`);
   for (const e of allEvents()) {
@@ -47,7 +35,6 @@ const server = createApp().listen(config.port, () => {
 });
 
 endAdminSessions();
-applyStartNumbers();
 
 // Each event's feedback submission numbers start at FEEDBACK_START_NUMBER, also when npm run migrate was not run.
 async function raiseSubmissionStart() {

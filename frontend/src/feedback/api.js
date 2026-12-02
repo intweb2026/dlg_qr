@@ -73,12 +73,14 @@ export function errorMessage(err, fallback = "Something went wrong, try again.")
   if (typeof data === "string") return fallback;
   if (Array.isArray(data?.detail)) return data.detail[0];
   if (data?.detail) return data.detail;
-  if (data && typeof data === "object") {
-    const first = Object.values(data)[0];
-    if (Array.isArray(first)) return first[0];
-    if (typeof first === "string") return first;
-  }
-  return fallback;
+  // A field error, { field: ["message"] }, also nested one level as { new_attendee: { email: ["message"] } }.
+  const firstMessage = (value) => {
+    if (typeof value === "string") return value;
+    if (Array.isArray(value)) return value.map(firstMessage).find(Boolean) || "";
+    if (value && typeof value === "object") return Object.values(value).map(firstMessage).find(Boolean) || "";
+    return "";
+  };
+  return (data && typeof data === "object" && firstMessage(data)) || fallback;
 }
 
 /**

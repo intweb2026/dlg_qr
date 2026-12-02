@@ -1,10 +1,14 @@
 {
+"dlu26": {
+  "database": "feedback_dlu26",
+  "event_code": "DLU - VV",
+  "active": true,
+  "media": { "successIcon": "/common/images/checked.png" }
+  },
   "aiu26": {
-    "database": "feedback_aiu26",
-    "event_code": "AIU - AD",
-    "active": true,
-    "media": {
-      "successIcon": "/common/images/checked.png"
-    }
+  "database": "feedback_aiu26",
+  "event_code": "AIU - AD",
+  "active": true,
+  "media": { "successIcon": "/common/images/checked.png" }
   }
 }

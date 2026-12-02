@@ -61,7 +61,7 @@ const timing = {
   // The event website's agenda and location, see eventDates.js.
   eventDates: {
     requestTimeout: 5 * SECOND,
-    cache: DAY, // a good answer is reused this long, the CRM sync reads it again with the delegates, see crmDelegates.js
+    cache: 15 * MINUTE, // a good answer is reused this long, so a change to the agenda shows within 15 minutes
     failureCache: 10 * MINUTE, // a failed or empty answer is reused this long
     noZoneGrace: 36 * HOUR, // without a time zone, the last day is over everywhere this long after it starts in UTC
     earliestZoneLead: 14 * HOUR, // without a time zone, the first day starts this long before it starts in UTC (UTC+14)
@@ -85,13 +85,15 @@ const timing = {
   speakerSessions: {
     requestTimeout: 15 * SECOND,
     cache: 10 * MINUTE,
-    failureCache: MINUTE,
+    // A failed fetch is reused this long. Shorter than the form's 10 second retry, so each retry asks the site again.
+    failureCache: 5 * SECOND,
   },
   // The upcoming conferences read from the event website, see views/upcomingConferences.js. Kept the same way.
   upcomingConferences: {
     requestTimeout: 15 * SECOND,
     cache: 10 * MINUTE,
-    failureCache: MINUTE,
+    // A failed fetch is reused this long. Shorter than the form's 10 second retry, so each retry asks the site again.
+    failureCache: 5 * SECOND,
   },
 };
 
@@ -110,9 +112,6 @@ module.exports = {
   // One bearer token for the CRM export routes, the same for every event. Empty leaves those routes switched off.
   // A comma separated list is accepted so a new value can be added before the old one is removed.
   exportAccessTokens: envList("EXPORT_ACCESS_TOKEN"),
-  // The first feedback submission number, the entry number on the raffle and in the report, so the numbers do not
-  // show how few entries there are. Applied while an event has no submissions, see applyStartNumber in migrate.js.
-  feedbackStartNumber: Number.parseInt(process.env.FEEDBACK_START_NUMBER || "1", 10),
   // The CRM webhook that receives the feedback responses when the lucky draw starts, and the key it expects.
   // The first feedback submission number of every event, so entry numbers do not reveal how few there are. A whole
   // number from 1 up, 51 when FEEDBACK_START_NUMBER is not set. See submissionStart.js.

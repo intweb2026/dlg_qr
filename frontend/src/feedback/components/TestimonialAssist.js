@@ -69,13 +69,15 @@ export function testimonialHelper(q, answers, setAnswers) {
           return { ...a, [q.key]: data.suggestion, [assistKey]: { status: "idle", history: [...past, String(a[q.key] || "")], polished: data.suggestion } };
         });
       })
-      // No key, Gemini busy or failing, declined, or out of attempts: the text stays as typed. Nothing is shown about a
-      // failure, the attendee just sees Polish ready again. Only running out of the 5 polishes is told.
+      // No key, Gemini busy or failing, or out of attempts: the text stays as typed. Nothing is shown about a failure,
+      // the attendee just sees Polish ready again. Running out of the 5 polishes is told, and so is text that is not
+      // feedback on the event (a question to the AI, a test message, a link); Polish then waits until the text changes.
       .catch((err) => {
         const data = err?.response?.data || {};
         if (Number.isInteger(data.remaining)) saveLeft(data.remaining);
         const status = data.code === "limit_reached" ? "limit" : "idle";
-        setAssist((cur) => (cur.basis === basis ? { ...cur, status } : cur));
+        const declined = data.code === "not_feedback" ? basis : undefined;
+        setAssist((cur) => (cur.basis === basis ? { ...cur, status, declined } : cur));
       });
   };
 
@@ -90,10 +92,12 @@ export function testimonialHelper(q, answers, setAnswers) {
 
   return {
     assist,
+    text: String(answers[q.key] || ""),
     canRollBack: history.length > 0 && assist.status !== "loading",
     requestSuggestion,
     rollBack,
-    consent: answers[consentKey] === "Yes" || answers[consentKey] === "No" ? answers[consentKey] : "",
+    // Yes is picked until the attendee picks No.
+    consent: answers[consentKey] === "No" ? "No" : "Yes",
     setConsent: (v) => setAnswers((a) => ({ ...a, [consentKey]: v })),
   };
 }
@@ -142,7 +146,9 @@ export function PolishButton({ text, helper }) {
   const loading = assist.status === "loading";
   const tooShort = wordCount(text) < MIN_WORDS;
   // Polishing the polished wording again would give the same thing, so Polish waits until the text is changed.
-  const unchanged = typeof assist.polished === "string" && text.trim() === assist.polished.trim();
+  const unchanged =
+    (typeof assist.polished === "string" && text.trim() === assist.polished.trim()) ||
+    (typeof assist.declined === "string" && text.trim() === assist.declined);
   return (
     <button
       type="button"
@@ -177,10 +183,17 @@ export function RollBackButton({ helper }) {
 
 /** The note when all the polishes are used, and the marketing question with Yes and No under the box. */
 export default function TestimonialAssist({ q, helper }) {
-  const { assist, consent, setConsent } = helper;
+  const { assist, text, consent, setConsent } = helper;
+  // Shown while the box still holds the text Polish declined.
+  const declined = typeof assist.declined === "string" && String(text || "").trim() === assist.declined;
   const name = `${q.key}_consent`;
   return (
     <>
+      {declined && assist.status !== "limit" && (
+        <p className="dlgfb-testimonial-note" role="status">
+          Write a few words about your experience at the event, such as the sessions, speakers or networking.
+        </p>
+      )}
       {assist.status === "limit" && <p className="dlgfb-testimonial-note">You have used all {SUGGESTION_LIMIT} polishes, your own words will be used.</p>}
 
       {q.consentLabel && (

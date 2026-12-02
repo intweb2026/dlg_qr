@@ -6323,9 +6323,6 @@ html:has(.dlgfb-draw-standalone) body {
   color: #2b2f3a;
 }
 
-/* A session's title in question 6, the AI shortened one, at most 60 characters with spaces (TITLE_MAX_CHARS in
-   backend/src/views/speakerSessions.js). At 18px Montserrat Bold that fits in about two lines on a 393px phone,
-   where the question card is 344px wide. */
 .dlgfb-app .dlgfb-form-panel .dlgfb-session-pick-title {
   font-family: var(--fb-title);
   font-size: 18px;
@@ -6824,5 +6821,57 @@ html:has(.dlgfb-draw-standalone) body {
 .dlgfb-app .dlgfb-form-panel.dlgfb-form-panel .dlgfb-form-input,
 .dlgfb-app .dlgfb-form-panel.dlgfb-form-panel .dlgfb-form-textarea,
 .dlgfb-app .dlgfb-form-panel.dlgfb-form-panel textarea.dlgfb-form-control {
+  background: #fff;
+}
+
+/* Question 6 sessions drawn as the boxed cards of question 9, the same border, fill, spacing and type. */
+.dlgfb-app .dlgfb-form-panel .dlgfb-session-pick {
+  align-items: center;
+  gap: 14px;
+  min-height: 46px;
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--fbx-field-line);
+  border-radius: 8px;
+  background: var(--fbx-field);
+}
+
+.dlgfb-app .dlgfb-form-panel .dlgfb-sessions-day .dlgfb-session-pick:last-child {
+  border-bottom: 1px solid var(--fbx-field-line);
+}
+
+.dlgfb-app .dlgfb-form-panel .dlgfb-session-pick.dlgfb-is-selected,
+.dlgfb-app .dlgfb-form-panel .dlgfb-sessions-day .dlgfb-session-pick.dlgfb-is-selected:last-child {
+  border-color: var(--fbx-ink);
+}
+
+.dlgfb-app .dlgfb-form-panel .dlgfb-session-pick .dlgfb-form-check-mark {
+  width: 20px;
+  height: 20px;
+  margin-top: 0;
+  background: transparent;
+}
+
+.dlgfb-app .dlgfb-form-panel .dlgfb-session-pick-title {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.dlgfb-app .dlgfb-form-panel .dlgfb-session-pick-time,
+.dlgfb-app .dlgfb-form-panel .dlgfb-session-pick-speaker {
+  font-size: 12px;
+  line-height: 1.5;
+  color: #2b2f3a;
+}
+
+.dlgfb-app .dlgfb-form-panel .dlgfb-sessions-day-label {
+  margin-bottom: 12px;
+}
+
+/* Questions 2, 6 and 9, the radio and tick box option cards on a white background. */
+.dlgfb-app .dlgfb-form-panel.dlgfb-form-panel .dlgfb-form-q-body .dlgfb-form-radio:not(.dlgfb-testimonial-consent-opt),
+.dlgfb-app .dlgfb-form-panel.dlgfb-form-panel .dlgfb-form-q-body .dlgfb-form-check,
+.dlgfb-app .dlgfb-form-panel.dlgfb-form-panel .dlgfb-session-pick {
   background: #fff;
 }

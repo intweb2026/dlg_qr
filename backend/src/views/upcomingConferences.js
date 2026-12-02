@@ -57,13 +57,16 @@ async function fetchConferences(website) {
   return conferencesFrom(initialData(await res.text()));
 }
 
+/** The event website did not answer and there is no earlier list, the form retries (FeedbackForm.js). */
+const unavailable = (res) => res.status(503).json({ detail: "The event website did not answer.", code: "website_unavailable" });
+
 async function upcomingConferences(req, res) {
   const { code } = req.event;
   const website = req.event.links?.website;
   if (!website) return res.json([]);
 
   const hit = cache.get(code);
-  if (hit && Date.now() - hit.at < hit.ttl) return res.json(hit.list);
+  if (hit && Date.now() - hit.at < hit.ttl) return hit.failed && !hit.list.length ? unavailable(res) : res.json(hit.list);
 
   try {
     const list = await fetchConferences(website);
@@ -73,10 +76,11 @@ async function upcomingConferences(req, res) {
     return res.json(list);
   } catch (err) {
     console.error(`Upcoming conferences for ${code}: ${err.message}`);
-    // Keep the last good list, from memory or else from the database, and try the site again in a minute.
+    // Keep the last good list, from memory or else from the database. Without one the form is told the site failed,
+    // so it retries (FeedbackForm.js), and each retry asks the site again once TIMING.failureCache has passed.
     const list = hit?.list?.length ? hit.list : (await loadList(SAVED_AS)) || [];
-    cache.set(code, { at: Date.now(), ttl: TIMING.failureCache, list });
-    return res.json(list);
+    cache.set(code, { at: Date.now(), ttl: TIMING.failureCache, list, failed: true });
+    return list.length ? res.json(list) : unavailable(res);
   }
 }
 

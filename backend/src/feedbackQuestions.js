@@ -17,7 +17,7 @@ const QUESTIONS = [
 const LEGACY_LABELS = {
   conference_thoughts_original: "Original words, before Polish",
   conference_thoughts_version: "Polished with AI or own words",
-  conference_thoughts_consent: "May we use your testimonial to market future events?",
+  conference_thoughts_consent: "May we use your testimonial to share with others?",
   overall_rating: "How would you rate the overall event?",
   session_format: "Which session format was most valuable to you?",
   valued_aspects: "Which aspects did you value most?",
